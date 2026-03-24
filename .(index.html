@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>לב פתוח - היכרות עם עצמך</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Assistant:wght@200;400;700&display=swap');
+
+        :root {
+            --accent: #bae6fd;
+            --anim-speed: 2.2s; 
+        }
+
+        body, html {
+            margin: 0; padding: 0; width: 100%; height: 100%;
+            font-family: 'Assistant', sans-serif;
+            color: #fff; overflow: hidden;
+            display: flex; align-items: center; justify-content: center;
+        }
+
+        .animated-bg {
+            position: fixed; inset: 0;
+            background: linear-gradient(125deg, #020617, #0f172a, #1e1b4b, #020617);
+            background-size: 400% 400%;
+            animation: gradientMove 18s ease infinite;
+            z-index: -1;
+        }
+
+        @keyframes gradientMove {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        canvas { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
+
+        #main-stage {
+            position: relative; z-index: 10; width: 90%; max-width: 800px;
+            text-align: center; perspective: 2500px;
+        }
+
+        .card {
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 60px; padding: 60px 40px; min-height: 460px;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            backdrop-filter: blur(25px);
+            box-shadow: 0 30px 60px rgba(0,0,0,0.6);
+            transition: transform var(--anim-speed) cubic-bezier(0.34, 1.45, 0.64, 1), 
+                        filter var(--anim-speed) ease, opacity 0.5s ease;
+        }
+
+        .shuffling { filter: blur(15px) brightness(1.4); opacity: 0.6; }
+
+        .category-title { position: absolute; top: 45px; font-size: 1.7rem; font-weight: 700; color: var(--accent); letter-spacing: 1.5px; }
+        .category-icon { font-size: 6.5rem; margin-bottom: 25px; filter: drop-shadow(0 0 15px var(--accent)); }
+        .question-text { font-size: 2.4rem; line-height: 1.4; font-weight: 300; max-width: 90%; }
+
+        .controls { display: flex; justify-content: center; margin-top: 50px; gap: 20px; }
+        .nav-btn {
+            background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.2);
+            color: #fff; padding: 15px 45px; font-size: 1.1rem; border-radius: 100px; cursor: pointer;
+            transition: 0.3s; backdrop-filter: blur(5px);
+        }
+        .nav-btn:hover { background: rgba(255,255,255,0.2); border-color: var(--accent); transform: scale(1.05); }
+        .nav-btn:disabled { opacity: 0; pointer-events: none; }
+
+        #splash {
+            position: fixed; inset: 0; background: #020617; z-index: 1000;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            transition: 1.5s cubic-bezier(0.4, 0, 0.2, 1);
+            padding: 20px; text-align: center;
+        }
+        .splash-title { font-size: 3.5rem; font-weight: 200; margin-bottom: 10px; letter-spacing: 10px; }
+        .splash-subtitle { font-size: 1.4rem; font-weight: 400; color: #bae6fd; margin-bottom: 40px; opacity: 0.8; }
+        .quote-container { max-width: 700px; margin-bottom: 50px; position: relative; }
+        .quote-text { font-size: 1.8rem; font-weight: 300; font-style: italic; line-height: 1.6; color: rgba(255,255,255,0.9); }
+        .quote-author { display: block; margin-top: 15px; font-size: 1.2rem; font-weight: 700; opacity: 0.7; }
+        
+        .start-btn {
+            background: none; border: 1px solid #fff; color: #fff;
+            padding: 18px 65px; font-size: 1.4rem; cursor: pointer; border-radius: 100px;
+            transition: 0.4s; letter-spacing: 4px;
+        }
+        .start-btn:hover { background: #fff; color: #020617; box-shadow: 0 0 40px rgba(255,255,255,0.4); }
+    </style>
+</head>
+<body>
+
+    <div class="animated-bg"></div>
+    <canvas id="canvas-particles"></canvas>
+
+    <div id="splash">
+        <div class="splash-title">לב פתוח</div>
+        <div class="splash-subtitle">היכרות עם עצמך</div>
+        
+        <div class="quote-container">
+            <span class="quote-text">"מי שלומד לקרוא את שפת הנפש שלו, מגלה שכל העולם פתאום כתוב בשפה שהוא מבין"</span>
+            <span class="quote-author">א.מ.</span>
+        </div>
+
+        <button class="start-btn" onclick="startExperience()">כניסה</button>
+    </div>
+
+    <div id="main-stage" style="display:none; opacity:0;">
+        <div class="card" id="card-el">
+            <div class="category-title" id="cat-label"></div>
+            <div class="category-icon" id="cat-icon"></div>
+            <div id="main-q" class="question-text"></div>
+        </div>
+        <div class="controls">
+            <button class="nav-btn" id="prev-btn" onclick="prev()" disabled>חזור</button>
+            <button class="nav-btn" id="next-btn" onclick="next()">שאלה הבאה</button>
+        </div>
+    </div>
+
+    <audio id="transition-sfx">
+        <source src="https://assets.mixkit.co/active_storage/sfx/2019/2019-preview.mp3" type="audio/mpeg">
+    </audio>
+
+    <script>
+        const categories = {
+            "חלק א'": { name: "הילד שהייתי", icon: "🌱", color: "#bae6fd" },
+            "חלק ב'": { name: "המראה הפנימית", icon: "🛡️", color: "#bbf7d0" },
+            "חלק ג'": { name: "הורות והמשכיות", icon: "🧬", color: "#fed7aa" },
+            "חלק ד'": { name: "אהבה וזוגיות", icon: "💍", color: "#fecaca" },
+            "חלק ה'": { name: "קריירה, הצלחה ופרסום", icon: "🏛️", color: "#bae6fd" },
+            "חלק ו'": { name: "קיום ומשמעות", icon: "🌌", color: "#ddd6fe" },
+            "חלק ז'": { name: "הצחוק והחיוך", icon: "☀️", color: "#fef08a" },
+            "חלק ח'": { name: "האושר המזוקק", icon: "✨", color: "#fef9c3" },
+            "חלק ט'": { name: "העצב החשוף", icon: "🌊", color: "#c7d2fe" },
+            "חלק י'": { name: "המורכבות האנושית", icon: "🧩", color: "#d9f99d" },
+            "חלק יא'": { name: "שאלות המהות", icon: "🧿", color: "#a5f3fc" },
+            "חלק יב'": { name: "בעיני אלוקים ואדם", icon: "🕯️", color: "#fde68a" }
+        };
+
+        const rawQuestions = [
+            /* הילד שהייתי */
+            {c:"חלק א'", q:"מִי הָיָה הַמְּבֻגָּר/האדם הָרִאשׁוֹן שֶׁהֶאֱמִין בְּךָ?"},
+            {c:"חלק א'", q:"מָה הָיָה הַמִּשְׁפָּט הַקָּבוּעַ שֶׁשָּׁמַעְתָּ בַּבַּיִת וְעִצֵּב אוֹתְךָ?"},
+            {c:"חלק א'", q:"האם יש עֶלְבּוֹן שֶׁאַתָּה ממש זוֹכֵר מֵהַיַּלְדּוּת?"},
+            {c:"חלק א'", q:"האם יש חֲלוֹם יַלְדּוּת נָטַשְׁתָּ בַּדֶּרֶךְ וְהוּא עֲדַיִן חָסֵר לְךָ?"},
+            {c:"חלק א'", q:"מָה הַיֶּלֶד שֶׁהָיִיתָ הָיָה אוֹמֵר על הָאָדָם שֶׁאַתָּה הַיּוֹם?"},
+            {c:"חלק א'", q:"לְמִי מֵהַהוֹרִים שֶׁלְּךָ אַתָּה דּוֹמֶה יוֹתֵר כְּשֶׁאַתָּה כּוֹעֵס?"},
+            {c:"חלק א'", q:"מָה הָיִיתָ רוֹצֶה לְהַגִּיד לַהוֹרִים שֶׁלְּךָ וְלֹא אָמַרְתָּ מֵעוֹלָם?"},
+            {c:"חלק א'", q:"מִי הָיָה הֶחָבֵר הַכִּי טוֹב שֶׁלְּךָ וְאֵיפֹה הוּא הַיּוֹם?"},
+            {c:"חלק א'", q:"אֵיזֶה דבר הבטחת שלא תיהיה כמו ההורים שלך וגילית שאתה בדיוק אותו דבר?"},
+            
+            /* המראה הפנימית */
+            {c:"חלק ב'", q:"מָה שְׁלוֹמְךָ, בֶּאֱמֶת, בְּרֶגַע זֶה מַּמָּשׁ?"},
+            {c:"חלק ב'", q:"מָתַי בַּפַּעַם הָאַחֲרוֹנָה בָּכִיתָ?"},
+            {c:"חלק ב'", q:"מָה הדָּבָר שֶׁאַתָּה הכִי אוֹהֵב בְּעַצְמְךָ?"},
+            {c:"חלק ב'", q:"מָה אֲנָשִׁים חושבים עליך והוא לא נכון?"},
+            {c:"חלק ב'", q:"מָה הדָּבָר שֶׁהכִי מַפְחִיד אוֹתְךָ בִּלְהִזדקן?"},
+            {c:"חלק ב'", q:"אֵיזוֹ תְּכוּנָה אֵצֶל אֲחֵרִים מוֹצִיאָה אוֹתְךָ מִדַּעְתְּךָ?"},
+            {c:"חלק ב'", q:"מָה הדָּבָר שֶׁאַתָּה הכִי מִתְבַּיֵּשׁ בּוֹ?"},
+            {c:"חלק ב'", q:"מָהִי הַמַּחְמָאָה הכִי יָפָה שֶׁקִּבַּלְתָּ אֵי פַּעַם?"},
+            {c:"חלק ב'", q:"מָהִי הַבִּקֹּרֶת הכִי קָשָׁה שֶׁסָּפַגְתָּ וְהָיְתָה נְכוֹנָה?"},
+            {c:"חלק ב'", q:"מָה הדָּבָר שֶׁאַתָּה הכִי מְקַנֵּא בּוֹ אֵצֶל אֲחֵרִים?"},
+            {c:"חלק ב'", q:"הַאִם אַתָּה אָדָם שֶׁסּוֹלֵחַ לְעַצְמוֹ בְּקַלּוּת?"},
+            {c:"חלק ב'", q:"מָהִי הַטָּעוּת הכִי טוֹבָה שֶׁעָשִׂיתָ בַּחַיִּים?"},
+            {c:"חלק ב'", q:"אֵיזֶה חֵלֶק מֵהָאִישִׁיּוּת שֶׁלְּךָ הָיִיתָ מַשְׁאִיר בַּחֲדַר הָעֲרִיכָה?"},
+            {c:"חלק ב'", q:"אֵיךְ אַתָּה מִתְמוֹדֵד עִם כִּשָּׁלוֹן צוֹרֵב?"},
+            {c:"חלק ב'", q:"מָהוּ הַכִּישָׁרוֹן הֲכִי גָּדוֹל שֶׁלְּךָ?"},
+
+            /* הורות והמשכיות */
+            {c:"חלק ג'", q:"מהו הדבר האחד שאתה עושה היום, שהיית הכי פחות רוצה שהילד שלך יראה ויאמץ?"},
+            {c:"חלק ג'", q:"אם הילד שלך היה בא אליך עם הטעות הכי גדולה שאתה עשית – היית כועס או מחבק אותו?"},
+            {c:"חלק ג'", q:"אִם הַבֵּן שֶׁלְּךָ יִגְדַּל לִהְיוֹת בְּדִיּוּק כְּמוֹךָ – בַּמֶּה זֶה יְשַׂמֵּחַ אוֹתְךָ וּבַמֶּה זֶה יַפְחִיד אוֹתְךָ?"},
+            {c:"חלק ג'", q:"מָה הדָּבָר הכִי חָשׁוּב שֶׁאַתָּה רוֹצֶה שֶׁהילד שלך יִלְמַד מִמְּךָ בְּלִי מִילִּים?"},
+            {c:"חלק ג'", q:"מָה הַיְלָדִים שֶׁלְּךָ יוֹדְעִים עָלֶיךָ שֶׁשּׁוּם מְרַאֲיֵן לֹא יֵדַע?"},
+            {c:"חלק ג'", q:"מָה הָרֶגַע הכִי קָשֶׁה שֶׁהָיָה לְךָ כְּהוֹרֶה?"},
+            {c:"חלק ג'", q:"מָה הַיֶּלֶד שֶׁלְּךָ עוֹשֶׂה שֶׁגּוֹרֵם לְךָ לִרְאוֹת את עַצְמְךָ בַּמַּרְאָה?"},
+            {c:"חלק ג'", q:"אִם הָיִיתָ יָכוֹל לְהַעֲנִיק לַיֶּלֶד שֶׁלְּךָ רַק תְּכוּנָה אַחַת, מָה הִיא הָיְתָה?"},
+
+            /* אהבה וזוגיות */
+            {c:"חלק ד'", q:"מָה הַמְּחִיר שֶׁמִּי שֶׁחַי אִתְּךָ צָרִיךְ לְשַׁלֵּם?"},
+            {c:"חלק ד'", q:"מָה הדָּבָר הָרִאשׁוֹן שֶׁאַתָּה מַבְחִין בּוֹ בְּאָדָם אַחֵר?"},
+            {c:"חלק ד'", q:"מָה גּוֹרֵם לְךָ לְהַפְסִיק לְהַעֲרִיךְ מִישְׁהוּ?"},
+            {c:"חלק ד'", q:"מָהִי אַהֲבָה בְּעֵינֶיךָ בְּמִילָּה אַחַת?"},
+
+            /* קריירה הצלחה ופרסום */
+            {c:"חלק ה'", q:"הַאִם אַתָּה מַרְגִּישׁ לִפְעָמִים כְּמוֹ זִיּוּף?"},
+            {c:"חלק ה'", q:"מָה הַכֶּסֶף שִׁנָּה בְּךָ?"},
+            {c:"חלק ה'", q:"מָה הָרֶגַע שֶׁבּוֹ הִרְגַּשְׁתָּ שֶׁ\"עָשִׂיתָ את זֶה\"?"},
+            {c:"חלק ה'", q:"מָה הדָּבָר שֶׁאַתָּה הכִי שׂוֹנֵא בַּמִּקְצוֹעַ שֶׁלְּךָ?"},
+            {c:"חלק ה'", q:"אֵיךְ אַתָּה מַרְגִּישׁ בְּיוֹם שֶׁאַחֲרֵי הַצְלָחָה גְּדוֹלָה?"},
+            {c:"חלק ה'", q:"מָה הָיִיתָ עוֹשֶׂה אִם לֹא הָיִיתָ עוֹשֶׂה את מָה שֶׁאַתָּה עוֹשֶׂה הַיּוֹם?"},
+            {c:"חלק ה'", q:"מָה הַטִּיפּ הכִי גָּרוּעַ שֶׁקִּבַּלְתָּ בְּקַרְיֵרָה?"},
+            {c:"חלק ה'", q:"הַאִם אַתָּה עוֹבֵד בִּשְׁבִיל כָּבוֹד, כֶּסֶף אוֹ מַשְׁמָעוּת?"},
+            {c:"חלק ה'", q:"מָהוּ הַכִּישָׁרוֹן הֲכִי גָּדוֹל שֶׁלְּךָ?"},
+
+            /* קיום ומשמעות */
+            {c:"חלק ו'", q:"מִמָּה אַתָּה הכִי מַפְחִיד בַּמָּוֶת?"},
+            {c:"חלק ו'", q:"מָה הדָּבָר שֶׁנּוֹתֵן לְךָ תִּקְוָה בְּיָמִים שְׁחוֹרִים?"},
+            {c:"חלק ו'", q:"אִם הָיִיתָ יָכוֹל לַחְזֹר לִנְקֻדָּה אַחַת בַּזְּמַן, לְאָן הָיִיתָ חוֹזֵר?"},
+            {c:"חלק ו'", q:"מָה הדָּבָר שֶׁאַתָּה הכִי רוֹצֶה לְהַסְפִּיק לִפְנֵי שֶׁיִּהְיֶה מְאֻחָר מִדַּי?"},
+            {c:"חלק ו'", q:"מָה לָמַדְתָּ עַל בְּנֵי אָדָם לְאֹרֶךְ הַשָּׁנִים?"},
+            {c:"חלק ו'", q:"מָה הדָּבָר הכִי חָשׁוּב שֶׁגִּלִּיתָ עַל עַצְמְךָ בַּשָּׁנָה הָאַחֲרוֹנָה?"},
+            {c:"חלק ו'", q:"מָהוּ הַכִּישָׁרוֹן הֲכִי גָּדוֹל שֶׁלְּךָ?"},
+
+            /* הצחוק והחיוך */
+            {c:"חלק ז'", q:"מָה הדָּבָר הכִי מְטֻפָּשׁ שֶׁעָשִׂיתָ כְּדֵי לְהַרְשִׁים מִישְׁהוּ שֶׁאָהַבְתָּ?"},
+            {c:"חלק ז'", q:"מָהוּ הַ\"גִּילְטִי פְלֶזֶ'ר\" שֶׁאַתָּה נֶהֱנֶה מִמֶּנּוּ בַּסֵּתֶר?"},
+            {c:"חלק ז'", q:"מָה הַשֶּׁקֶר הכִי יְצִירָתִי שֶׁסִּפַּרְתָּ כְּדֵי לְהִתְחַמֵּק מִמְּחֻיָּבוּת?"},
+            {c:"חלק ז'", q:"אֵיזֶה סֶרֶט אַתָּה יָכוֹל לִרְאוֹת בַּפַּעַם הַמֵּאָה וַעֲדַיִן לְהִתְרַגֵּשׁ?"},
+            {c:"חלק ז'", q:"מִי הָאָדָם שֶׁהכִי קַל לְהַצְחִיק בָּעוֹלָם?"},
+            {c:"חלק ז'", q:"אִם הָיוּ עוֹשִׂים עָלֶיךָ סֶרֶט קוֹמִי, אֵיזֶה שַׁחְקָן הָיָה מְגַלֵּם אוֹתְךָ?"},
+
+            /* האושר המזוקק */
+            {c:"חלק ח'", q:"אם תהיה לך אופציה לחיות יום אחד מחדש, איזה יום זה יהיה ולמה?"},
+            {c:"חלק ח'", q:"מָהוּ הַמָּקוֹם שֶׁבּוֹ אַתָּה מַרְגִּישׁ הכִי חָפְשִׁי לִהְיוֹת מִי שֶׁאַתָּה?"},
+            {c:"חלק ח'", q:"מִי הָאָדָם שֶׁשִּׁנָּה את מַסְלוּל חַיֶּיךָ לְטוֹבָה?"},
+            {c:"חלק ח'", q:"מָהוּ הַהֶשֵּׂג שֶׁגָּרַם לְךָ לְהַגִּיד לְעַצְמְךָ \"אֲנִי גָּאֶה בְּעַצְמִי\"?"},
+            {c:"חלק ח'", q:"אֵיזֶה רֶגַע שֶׁל חֶסֶד עָשִׂיתָ עֲבוּר זָר מֻחְלָט?"},
+            {c:"חלק ח'", q:"מָה הדָּבָר שֶׁגּוֹרֵם לְךָ לְהַרְגִּישׁ שֶׁכָּל הַמַּאֲמָץ הָיָה שָׁווֶה את זֶה?"},
+            {c:"חלק ח'", q:"מָה הוֹפֵךְ יוֹם רָגִיל לְיוֹם מוּשְׁלָם בְּעֵינֶיךָ?"},
+            {c:"חלק ח'", q:"אֵיזוֹ תִּגְלִית עַל עַצְמְךָ בַּשָּׁנָה הָאַחֲרוֹנָה מִילְּאָה אוֹתְךָ בְּאוֹפְּטִימִיּוּת?"},
+            {c:"חלק ח'", q:"מָה הדָּבָר הכִי טוֹב שֶׁקָּרָה לְךָ בִּזְכוּת כִּשָּׁלוֹן?"},
+
+            /* העצב החשוף */
+            {c:"חלק ט'", q:"לְמִי אַתָּה הכִי מִתְגַּעְגֵּעַ, וּמָה הָיִיתָ אוֹמֵר לוֹ אִם הָיָה פֹּה לְדַקָּה אַחַת?"},
+            {c:"חלק ט'", q:"אֵיזֶה זִיכָּרוֹן אַתָּה מְנַסֶּה לְהַדְחִיק וְנוֹכֵשׁ בְּךָ שׁוּב וָשׁוּב?"},
+            {c:"חלק ט'", q:"אֵיזוֹ הִזְדַּמְּנוּת פִּסְפַּסְתָּ וְאַתָּה עֲדַיִן שׁוֹאֵל עָלֶיהָ \"מָה אִם\"?"},
+            {c:"חלק ט'", q:"מָה גּוֹרֵם לְךָ לְהַרְגִּישׁ זָקֵן פִּתְאוֹם?"},
+            {c:"חלק ט'", q:"מִי הָאָדָם שֶׁאִיכְזַבְתָּ וְאַתָּה לֹא יוֹדֵעַ אֵיךְ לְתַקֵּן?"},
+            {c:"חלק ט'", q:"אֵיךְ נִרְאֶה הָעֶצֶב שֶׁלְּךָ כְּשֶׁאֵין אַף אֶחָד בַּסְּבִיבָה?"},
+
+            /* המורכבות האנושית */
+            {c:"חלק י'", q:"אִם הָיִיתָ יָכוֹל לִמְחֹק שָׁנָה אַחַת מֵהַחַיִּים שֶׁלְּךָ, אֵיזוֹ שָׁנָה זוֹ הָיְתָה?"},
+            {c:"חלק י'", q:"מָהִי הַתְּכוּנָה שֶׁלְּךָ שֶׁהכִי עוֹזֶרֶת לְךָ בַּחַיִּים, אֲבָל הכִי פּוֹגַעַת בְּךָ בַּלֵּב?"},
+            {c:"חלק י'", q:"אִם הָיִיתָ יכול להשאיר לעצמך בגיל 16 הקלטה של 30 שניות, מה היית אומר לעצמך?"},
+            {c:"חלק י'", q:"מָה הדָּבָר שֶׁהכִי קָשֶׁה לְךָ לִסְלֹחַ עָלָיו לַאֲחֵרִים?"},
+            {c:"חלק י'", q:"הַאִם אַתָּה חַי את הַחַיִּים שֶׁיּוּעֲדוּ לְךָ, אוֹ חַיִּים שֶׁל מִישְׁהוּ אַחֵר?"},
+            {c:"חלק י'", q:"מָהִי הַקִּנְאָה הכִי \"מְכֹעֶרֶת\" שֶׁהִרְגַּשְׁתָּ אֵי פַּעַם?"},
+            {c:"חלק י'", q:"הַאִם אַתָּה מְפַחֵד מֵהַשֶּׁקֶט, אוֹ מְחַפֵּשׂ אוֹתוֹ?"},
+            {c:"חלק י'", q:"מָה הָיִיתָ מְשַׁנֶּה בַּדֶּרֶךְ שֶׁבָּהּ גִּדְּלוּ אוֹתְךָ?"},
+            {c:"חלק י'", q:"מָה הדָּבָר שֶׁהוֹפֵךְ אָדָם לְ\"טוֹב\" בְּעֵינֶיךָ?"},
+            {c:"חלק י'", q:"הַאִם אַתָּה מַרְגִּישׁ שֶׁאַתָּה מְמַצֶּה את הַפּוֹטֶנְצִיָּל שֶׁלְּךָ?"},
+            {c:"חלק י'", q:"מָה תרצה שיכתבו עליך בספר ההיסטוריה המשפחתי שלך?"},
+            {c:"חלק י'", q:"הַאִם אַתָּה מַאֲמִין שֶׁאֲנָשִׁים בְּאֱמֶת יְכוֹלִים לְהִשְׁתַּנּוֹת מֵהַיְּסוֹד?"},
+
+            /* שאלות המהות */
+            {c:"חלק יא'", q:"אֵיךְ הָיִיתָ רוֹצֶה שֶׁהַיְלָדִים שֶׁלְּךָ יְתָאֲרוּ אוֹתְךָ בְּעוֹד 30 שָׁנָה?"},
+            {c:"חלק יא'", q:"מָהוּ הַלֶּקַח הכִי חָשׁוּב שֶׁלָּמַדְתָּ מֵהַכְּאֵב?"},
+
+            /* בעיני אלוקים ואדם */
+            {c:"חלק יב'", q:"כַּמָּה פְּעָמִים בְּיוֹם אַתָּה מוֹצֵא את עַצְמְךָ מְדַבֵּר עִם הַקָּבָּ''ה?"},
+            {c:"חלק יב'", q:"הַאִם אַתָּה מַרְגִּישׁ שֶׁאַתָּה מִתְקַדֵּם בַּחַיִּים מִבְּחִינָה רוּחָנִית אוֹ עוֹמֵד בַּמָּקוֹם?"},
+            {c:"חלק יב'", q:"מָהוּ הַסִּפּוּק הָרוּחָנִי הָאַחֲרוֹנָה שֶׁחָוִיתָ?"},
+            {c:"חלק יב'", q:"עַל מָה אַתָּה מוֹדֶה לַהַשֵּׁם בְּחַיֶּיךָ בְּלִי קֶשֶׁר לַהֶשֵּׂגִים שֶׁלְּךָ?"},
+            {c:"חלק יב'", q:"הַאִם אַתָּה מַרְגִּישׁ שֶׁיֵּשׁ לְךָ מַשֶּׁהוּ סְפֵּצִיפִי שֶׁאֱלֹקִים רוֹצֶה מִמְּךָ בָּעוֹלָם?"},
+            {c:"חלק יב'", q:"אֵיזֶה חֵלֶק בַּתְּפִלָּה אַתָּה הֲכִי מִתְחַבֵּר אֵלָיו?"}
+        ];
+
+        let availablePool = [...rawQuestions];
+        let history = [];
+        let index = -1;
+
+        function playTransition() {
+            const sfx = document.getElementById('transition-sfx');
+            sfx.currentTime = 0; sfx.volume = 0.5;
+            sfx.play().catch(()=>{});
+        }
+
+        function startExperience() {
+            document.getElementById('splash').style.opacity = '0';
+            setTimeout(() => {
+                document.getElementById('splash').style.display = 'none';
+                const stage = document.getElementById('main-stage');
+                stage.style.display = 'block';
+                setTimeout(() => stage.style.opacity = '1', 50);
+                next();
+            }, 1500);
+        }
+
+        function updateUI(q) {
+            const cat = categories[q.c];
+            document.getElementById('cat-label').innerText = cat.name;
+            document.getElementById('cat-icon').innerText = cat.icon;
+            document.getElementById('main-q').innerText = q.q;
+            document.getElementById('prev-btn').disabled = index <= 0;
+            document.body.style.setProperty('--accent', cat.color);
+        }
+
+        function next() {
+            const card = document.getElementById('card-el');
+            playTransition();
+            card.classList.add('shuffling');
+            const currentRotation = (index + 2) * 360; 
+            card.style.transform = `rotateY(${currentRotation}deg)`;
+            
+            setTimeout(() => {
+                if (index < history.length - 1) {
+                    index++;
+                } else {
+                    // אם המאגר נגמר, מלא אותו מחדש
+                    if (availablePool.length === 0) {
+                        availablePool = [...rawQuestions];
+                    }
+                    // הגרלת שאלה חדשה ומניעת כפילות באותו סיבוב
+                    const randIdx = Math.floor(Math.random() * availablePool.length);
+                    const nextQ = availablePool.splice(randIdx, 1)[0];
+                    history.push(nextQ);
+                    index++;
+                }
+                updateUI(history[index]);
+                card.classList.remove('shuffling');
+            }, 1000); 
+        }
+
+        function prev() {
+            if (index <= 0) return;
+            const card = document.getElementById('card-el');
+            playTransition();
+            index--;
+            card.style.transform = `rotateY(${(index + 1) * 360}deg)`;
+            card.classList.add('shuffling');
+            setTimeout(() => {
+                updateUI(history[index]);
+                card.classList.remove('shuffling');
+            }, 1000);
+        }
+
+        const canvas = document.getElementById('canvas-particles');
+        const ctx = canvas.getContext('2d');
+        let particles = [];
+        function init() { 
+            canvas.width = window.innerWidth; canvas.height = window.innerHeight; 
+            particles = [];
+            for(let i=0; i<70; i++) particles.push({x:Math.random()*canvas.width, y:Math.random()*canvas.height, s:Math.random()*2, sp:Math.random()*0.03+0.01, o:Math.random()*0.5}); 
+        }
+        function draw() { 
+            ctx.clearRect(0,0,canvas.width,canvas.height); 
+            particles.forEach(p=>{p.y-=p.sp; if(p.y<0) p.y=canvas.height; ctx.fillStyle=`rgba(255,255,255,${p.o})`; ctx.beginPath(); ctx.arc(p.x,p.y,p.s,0,Math.PI*2); ctx.fill();}); 
+            requestAnimationFrame(draw);
+        }
+        window.onload = () => { init(); draw(); };
+        window.onresize = init;
+    </script>
+</body>
+</html>
